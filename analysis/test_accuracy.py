@@ -81,6 +81,18 @@ class ApproximantTests(unittest.TestCase):
         self.assertEqual(estimate.xc, 0.25)
         self.assertEqual(estimate.exponent, 0.5)
 
+    def test_nearby_zero_survives_for_defect_filter(self):
+        # Q0 = 1 - 19998x, Q1 = (1 - 20000x)(1 - 20001x), P = 1.
+        # The two simple zeros are less than 1e-8 apart.
+        series = [1, 9999, 199976667, 3999466680000, 79988000400000000]
+        guess = 1 / 20000
+        estimate = da.analyse_one(series, 1, 0, (1, 2), guess)
+        self.assertIsNotNone(estimate)
+        self.assertEqual(len(estimate.others), 1)
+        self.assertAlmostEqual(estimate.others[0], 1 / 20001, delta=1e-13)
+        fits = da.ensemble(series, 1, [0], [5], guess, defect_radius=0.002)
+        self.assertEqual([fit.degs for fit in fits], [(2, 1)])
+
     def test_root_encloses_exact_irrational_value(self):
         root = da._refine_root(flint.arb_poly([-2, 0, 1]), 1.4)
         self.assertIsNotNone(root)

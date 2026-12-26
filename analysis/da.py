@@ -193,10 +193,12 @@ def analyse_one(a, K, L, degs, guess, theta=None, window=0.05, fix=()):
         roots = np.roots(coeffs[::-1])
     except np.linalg.LinAlgError:
         return None
-    real_near = [r for r in roots if abs(r.imag) < 1e-6 and abs(r.real - guess) < window]
+    real_near = [i for i, r in enumerate(roots)
+                 if abs(r.imag) < 1e-6 and abs(r.real - guess) < window]
     if not real_near:
         return None
-    r0 = min(real_near, key=lambda r: abs(r.real - guess)).real
+    selected = min(real_near, key=lambda i: abs(roots[i].real - guess))
+    r0 = roots[selected].real
     # Certify the root and propagate its uncertainty into the exponent.
     qpoly = flint.arb_poly(qk)
     dq = qpoly.derivative()
@@ -208,7 +210,8 @@ def analyse_one(a, K, L, degs, guess, theta=None, window=0.05, fix=()):
     lam = -mu
     if not _rel_ok(lam) or not math.isfinite(float(lam.mid())):
         return None
-    others = [complex(r) for r in roots if abs(r - r0) > 1e-8]
+    # Keep close neighbors for the defect check in ensemble.
+    others = [complex(r) for i, r in enumerate(roots) if i != selected]
     return Estimate(M=sum(d + 1 for d in degs) + L, K=K, L=L, degs=tuple(degs),
                     xc=float(x.mid()), xc_str=x.mid().str(40, radius=False),
                     exponent=float(lam.mid()), others=others)
