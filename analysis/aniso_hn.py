@@ -537,6 +537,7 @@ def main():
             results.setdefault(j, []).append((P, e, N, Dred))
     # agreement between primes on the reduced denominator
     report = {}
+    seen_orders = set()
     for j in range(n + 1):
         es = [r[1] for r in results[j]]
         assert all(x == es[0] for x in es), f"H_{j}: primes disagree on the denominator: {es}"
@@ -544,7 +545,8 @@ def main():
         report[j] = {"denominator": {str(d): k for d, k in sorted(e.items())},
                      "num_degree": len(N) - 1,
                      "den_degree": len(Dred) - 1,
-                     "new_orders": sorted(d for d in e if d == j + 1)}
+                     "new_orders": sorted(e.keys() - seen_orders)}
+        seen_orders.update(e)
         print(f"H_{j}: denominator " + " ".join(f"Psi_{d}^{k}" for d, k in sorted(e.items()))
               + f"  (num deg {len(N) - 1}, den deg {len(Dred) - 1})", flush=True)
     # series of each H_j mod the first prime, for the checks
