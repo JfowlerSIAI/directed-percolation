@@ -39,6 +39,7 @@ Running record of results for the directed percolation study. Each claim lists i
 - **Proof check (M6, F36).** Every step of the F23–F35 proofs, except the error bounds computed by ore_algebra, was read or recomputed with separate code. No theorem changes, but one case was missing: F25's reduction needs d ≥ 2, so nothing covered the factor 1 − p (d = 1) of F23's formula. It is now proved that 1 − p divides den Hₙ exactly n + 1 times. The strip argument of REVIEW §10.3 cannot prove non-D-finiteness and is corrected, with smaller slips in F21, F24, F26, F30, F32 and F33. F27's recurrence no longer rests on creative telescoping in ore_algebra.
 - **No algebraic differential equation (M6, F37).** F24's poles rule out more than D-finiteness. The anisotropic S(p, q) and its moments satisfy no polynomial differential equation in q over ℂ(p), linear or not, and none in p over ℂ(q). Contributed in issue 5; the proof was read step by step and tested numerically. The isotropic S(p) remains open.
 - **Odd d to 11 (M6, F38).** F26's Laplace step is now proved with explicit constants, for every odd d. With a modular computation to L = 230000, N_d(L) ≠ 0 for every L when d = 3, 5, 7, 9 and 11, so F23's formula is a theorem for n ≤ 23 and for all n at every d ≤ 12 and every even d. Open: a finite window of L for each odd d ≥ 13. Contributed in issue 6.
+- **Approximant code fixes (December 30, 2026, F39).** Two reported bugs, in the defect filter and in the support count of the non-physical zero locator, are fixed. No unbiased estimate at 220 (bond), 190 (site) or 130 (wall) terms changes, and pairs A, B and C stay put at the quoted precision.
 
 ## F1. Independent ground truth for small orders (M0)
 
@@ -678,7 +679,7 @@ Biased estimates ([results/analysis/bond200_biased.json](results/analysis/bond20
 - **R2 has started to level off.** Its drift was 1.3–1.5 × 10⁻⁷ per term from 196 to 211 terms, then fell to 5 × 10⁻⁸ and 7 × 10⁻⁹ per term at 216 and 220. The fit over all lengths still does not decay, because of the 196–211 stretch. μ₂₀ now drifts by about 10⁻⁷ per term and carries 200–260 approximants per length, against 33–89 at 186–200.
 - **μ₀₁ and μ₀₂ are no longer usable at these lengths.** Their approximant counts fall to 12–41 at 211–220 terms, and K = 3 often returns nothing. They are left out of the p_c window, as in F17.
 
-**Non-physical singularities** ([analysis/nonphys.py](analysis/nonphys.py) `locate`; results/analysis/bond220_nonphys_loc_*.json). These are zeros of Q_K that most approximants of a series share (K = 2 and 3, 220 terms). Three complex pairs appear in all six series:
+**Non-physical singularities** ([analysis/nonphys.py](analysis/nonphys.py) `locate`; results/analysis/bond220_nonphys_loc_*.json, regenerated after a counting fix, F39). These are zeros of Q_K that most approximants of a series share (K = 2 and 3, 220 terms). Three complex pairs appear in all six series:
 
 | Pair | Position | Modulus | Spread across approximants | Note |
 | --- | --- | --- | --- | --- |
@@ -1475,3 +1476,36 @@ The margins are far larger than any rounding error. The table is printed by [ana
 - The inequalities of steps 4–6 were tested at 100,000 random points of the torus and 100,000 of a central region for each d ≤ 11, many placed at region edges. None fails (smallest slacks are zero to rounding, where equality is attained).
 - The finite check was reimplemented in Rust; the issue's C program was not run. Its residues agree with the stored exact N₃ (L ≤ 500) and N₅ (L ≤ 1500), and with Toeplitz determinants, which use no Wronskian or interpolation, for d = 7 (L ≤ 400), 9 (L ≤ 300) and 11 (L ≤ 120).
 - *Not checked:* the issue's quadrature tests of steps 2 and 6 were not repeated. This check was also made by an AI model, so a human reading is still missing.
+
+## F39. Two fixes to the approximant code, and their effect on the results
+
+Both bugs were found by J. Fowler with codex. Neither changes a quoted estimate.
+
+**Defect filter** ([issue 8](https://github.com/bitflora/directed-percolation/issues/8), fixed by J. Fowler in [PR 9](https://github.com/bitflora/directed-percolation/pull/9)). `da.analyse_one` dropped every zero of Q_K within 10⁻⁸ of the selected one, not just the selected one. A distinct zero that close never reached the filter in `da.ensemble`, so a defective approximant could pass. The selected zero is now removed by index.
+
+[analysis/defect_audit.py](analysis/defect_audit.py) applies the filter with and without the cutoff to every approximant of the unbiased ensembles ([results/analysis/defect_audit.txt](results/analysis/defect_audit.txt)):
+
+| Series | Terms | Approximants | Kept | Decisions changed | Smallest distance from x_c to another zero |
+| --- | --- | --- | --- | --- | --- |
+| bond (S, μ₀₁, μ₀₂, μ₂₀, R1, R2) | 220 | 2184 | 716 | 0 | 1.2 × 10⁻⁶ |
+| site (same six) | 190 | 2411 | 1104 | 0 | 1.3 × 10⁻⁵ |
+| wall (T, S, R_t, R_x) | 130 | 1606 | 1381 | 0 | 6.2 × 10⁻⁴ |
+
+The closest pair is over 100 times wider than the old cutoff. The recomputed counts, medians and spreads of the bond ensembles equal the stored 220-term gate rows exactly. Biased estimates do not use this filter, and `nonphys_exponents.py` (F21) has its own check without a cutoff.
+
+**Locator support** ([issue 7](https://github.com/bitflora/directed-percolation/issues/7), fixed by E. McKee in [PR 10](https://github.com/bitflora/directed-percolation/pull/10)). `nonphys.py locate` counted zeros, not approximants, so an approximant with two zeros in a cluster voted twice: μ₀₁ had 108% support for pair B. An order repeated in `--K` was also counted twice. Each approximant now votes once per cluster, with its zero nearest the center, and repeated orders are dropped.
+
+The six bond220_nonphys_loc_*.json files were regenerated from the 220-term ensembles. R1 is new: F18 counted it among the six series, but its file had not been stored. Before the change, the old code reproduced the other five exactly. Only pairs A and B change:
+
+| Series | Pair | Support before | Support now |
+| --- | --- | --- | --- |
+| S | B | 0.939 | 0.918 |
+| μ₀₁ | B | 1.083 | 1.000 |
+| μ₂₀ | A | 0.920 | 0.910 |
+| R1 | B | 0.758 | 0.747 |
+| R2 | A | 0.854 | 0.849 |
+| R2 | B | 0.814 | 0.797 |
+
+No cluster crosses the 30% cutoff. The largest shift of a center is 1.4 × 10⁻⁵ (S, pair B), well inside its spread of 2 × 10⁻⁴. The positions and spreads in F18's table and in the paper stand.
+
+**Not checked:** the defect filter at shorter lengths, and in the fixed-pair and conformal runs of F18.
